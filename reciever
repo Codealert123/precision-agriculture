@@ -1,0 +1,61 @@
+// Final nRF24L01+ Receiver Code for DS18B20 Temperature Data
+
+// Include Libraries
+#include <SPI.h>
+#include <nRF24L01.h>
+#include <RF24.h>
+
+// Define pins (Must match Transmitter's CE and CSN settings)
+#define CE_PIN 9
+#define CSN_PIN 8
+
+// Create RF24 radio object
+RF24 radio(CE_PIN, CSN_PIN);
+
+// Address through which two modules communicate (Must match Transmitter)
+const byte address[6] = "00001";
+
+// -------------------- DATA STRUCTURE (STRUCT) --------------------
+// CRITICAL: This structure MUST be IDENTICAL to the one in the Transmitter code!
+struct Payload {
+  float temperature; // 4 bytes for the temperature reading
+  int counter = 0;   // 2 bytes for the simple packet counter
+};
+
+Payload receivedData;
+// -----------------------------------------------------------------
+
+void setup()
+{
+  // Initialize Serial Monitor
+  while (!Serial);
+    Serial.begin(9600);
+  
+  // Initialize the radio module
+  radio.begin();
+  
+  // Set the address and open a reading pipe (Pipe 0)
+  radio.openReadingPipe(0, address);
+  
+  // Set module as receiver
+  radio.startListening();
+
+  Serial.println("nRF24L01+ Receiver is active and listening for temperature data...");
+}
+
+void loop()
+{
+  // Check if data is available in the buffer
+  if (radio.available())
+  {
+    // Read the data directly into the 'receivedData' structure.
+    // The size is automatically correct based on the struct definition (6 bytes).
+    radio.read(&receivedData, sizeof(receivedData));
+    
+    // Print the clean, readable data
+    Serial.print("Temperature: ");
+    Serial.print(receivedData.temperature, 2); // Print with 2 decimal places
+    Serial.print(" °C | Packet Count: ");
+    Serial.println(receivedData.counter);
+  }
+}
