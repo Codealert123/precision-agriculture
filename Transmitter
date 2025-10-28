@@ -1,0 +1,72 @@
+//TRANSMITTER CODE WITH DS18B20 AND NRF24L01 PA/LNA 
+// -------------------- LIBRARIES AND PINS --------------------
+#include <SPI.h>
+#include <nRF24L01.h>
+#include <RF24.h>
+#include <OneWire.h>          // Required for DS18B20
+#include <DallasTemperature.h> // Required for DS18B20
+
+// Define nRF24L01 pins
+#define CE_PIN 9
+#define CSN_PIN 8
+
+// Define DS18B20 pin (Change D4 to your actual data pin)
+#define ONE_WIRE_BUS 4 
+
+// Setup DS18B20
+OneWire oneWire(ONE_WIRE_BUS);
+DallasTemperature sensors(&oneWire);
+
+// Create RF24 radio object
+RF24 radio(CE_PIN, CSN_PIN);
+
+// Address through which two modules communicate.
+const byte address[6] = "00001";
+
+// -------------------- DATA STRUCTURE (STRUCT) --------------------
+// This structure MUST be IDENTICAL on both the Transmitter and Receiver!
+struct Payload {
+  float temperature; // 4 bytes for the temperature reading
+  int counter = 0;   // 2 bytes for a simple packet counter
+};
+
+Payload dataToSend;
+// -----------------------------------------------------------------
+
+void setup() {
+  while (!Serial);
+    Serial.begin(9600);
+
+  // Initialize sensors and radio
+  sensors.begin();
+  radio.begin();
+
+  // Set the address
+  radio.openWritingPipe(address);
+
+  // Set module as transmitter
+  radio.stopListening();
+  
+  Serial.println("nRF24L01+ Transmitter with DS18B20 active.");
+}
+
+void loop() {
+  // 1. Get Temperature Data
+  sensors.requestTemperatures(); 
+  dataToSend.temperature = sensors.getTempCByIndex(0);
+  dataToSend.counter++;
+
+  // 2. Transmit the Payload (send the entire structure)
+  // The size is sizeof(Payload), which is 6 bytes (4 for float + 2 for int)
+  bool success = radio.write(&dataToSend, sizeof(dataToSend));
+
+  // 3. Print Status
+  Serial.print("Sending Temp: ");
+  Serial.print(dataToSend.temperature);
+  Serial.print(" °C | Packet: ");
+  Serial.print(dataToSend.counter);
+  Serial.print(success ? " (Success)" : " (Failed)");
+  Serial.println();
+
+  delay(10000); // Send data every 2 seconds
+}
